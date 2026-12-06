@@ -27,6 +27,8 @@ HTTP 网关、API、数据库端口依次为 18600、19600、18100，均绑定�
 6. 同轮将 `STONE-1` 从左半、`STONE-2` 从右半重滑，两条轨迹均通过才能验收扫片。重复使用同一只石不能充当双侧证据。
 7. 主管在 `POST /draws/{code}/start-card` 签开赛卡。赛次下所有登记扫片须先通过，签毕冻结证据。裁判凭 `GET /draws/{code}/start-card` 取签署号。
 
+试石掉速超限后、补扫决定前，场务可在 `POST /draws/{code}/patches/{patch}/control/orders` 派一次对照试投定位原因：查壶用本轮掉速的原壶走同道洁冰（路径不得压任何未验收扫片），查冰用本场已验好的同组壶走原冰片。每片只派一投，并发领单只成一单；派单时冻结冰况轮次，补扫后晚到的记录仍归旧冰况。轨迹在 `POST .../control/record` 补录，按同一 DTW 判准评分，结论只下给所查对象，另一项留待核，见 `GET .../control`。对照结果不抵验收试石，验收仍须同轮左右双过。
+
 参考只同赛道同壶组比较，至少四条尺寸相近的轨迹。DTW 使用 0.30 m/s 速度差和 0.12 m/s 每采样间隔速度下降量作相对尺度。参考间留一最近邻距离中位数乘 2.8，设 0.24 的下限，得到样本化判准。接口返回最近参考、距离、阈值和样本摘要。阈值属于模拟场景。
 
 Python 3.11/FastAPI 处理 API，PostgreSQL 16 保存业务和任务，Redis 保存健康心跳，Nginx 提供反代，worker 计算轨迹相似度。业务在 `backend/domain`，表约束在 `backend/migrations`，启动种子在 `backend/scripts/seed_demo.py`。本地开发使用 `pip install -r backend/requirements.txt`，配置 `DATABASE_URL`、`REDIS_URL`、`JWT_SECRET`、`PROJECT_ID` 后，从 `backend` 启动 `uvicorn main:app` 和 `python -m core.queue_worker`。角色定义见 `001_core.sql` 和路由权限依赖。左右侧由 `patch_geometry.py` 派生、在 `030_stone_throws.sql` 约束。赛次状态在 `010_ice_schedule.sql` 与 `draw_certification.py`。许可证见 [LICENSE](LICENSE)。
@@ -48,10 +50,11 @@ Python 3.11/FastAPI 处理 API，PostgreSQL 16 保存业务和任务，Redis 保
 │   │   ├── patch_geometry.py      计算扫冰片区的坐标与范围
 │   │   ├── trajectory_dtw.py      用动态时间规整比较试滑轨迹
 │   │   ├── repair_release.py      处理补扫后的复勘放行
+│   │   ├── control_trials.py      掉速超限后的对照试投派单、补录与单项结论
 │   │   ├── draw_certification.py  保存开赛轮次的裁判认证
 │   │   ├── tasks.py               为 worker 注册本项目的异步任务
 │   │   └── seed.py                准备业务演示数据
-│   ├── migrations/                按编号执行的 PostgreSQL 迁移，覆盖赛道赛程、扫冰范围、试石与开赛凭据
+│   ├── migrations/                按编号执行的 PostgreSQL 迁移，覆盖赛道赛程、扫冰范围、试石、对照试投与开赛凭据
 │   │   └── 001_core.sql           创建账号、审计事件和任务队列表
 │   └── scripts/                   演示环境初始化命令
 │       └── seed_demo.py           初始化演示账号并导入业务样例
